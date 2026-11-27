@@ -2270,6 +2270,61 @@ body:has(#ar.on) #toasts{top:24px;bottom:auto}
   width:8px;height:8px;background:#F4602A;border-right:1.5px solid #FFFDF7;border-bottom:1.5px solid #FFFDF7;
 }
 
+
+/* ================= КАМЕРА И HUD КАРТЫ ================= */
+#mapwrap{touch-action:pan-y;cursor:grab;-webkit-user-select:none;user-select:none}
+#mapwrap.zoomed{touch-action:none}
+#mapwrap.dragging{cursor:grabbing}
+.mapin{transform-origin:50% 50%;will-change:transform}
+.pin{transform:translate(-50%,-50%) scale(var(--pinS,1));transition:transform .16s ease-out}
+.mapzoom{gap:6px!important}
+.mapzoom button{width:34px!important;height:34px!important;border-radius:12px!important;font-size:16px!important;
+  background:#fff!important;color:#12402D!important;border:1.5px solid #EDE6D2!important;
+  box-shadow:0 3px 0 #EFE8D2!important;display:grid!important;place-items:center!important;
+  font-weight:800!important}
+.mapzoom button:active{transform:translateY(2px);box-shadow:0 1px 0 #EFE8D2!important}
+.mapzoom .mz-here{font-size:15px!important}
+.mapfood{position:absolute;left:12px;bottom:66px;z-index:5;display:flex;align-items:center;gap:7px;
+  height:40px;padding:0 16px;border-radius:999px;border:0;background:#F4602A;color:#FFFDF7;
+  font-family:var(--disp);font-weight:800;font-size:13px;cursor:pointer;
+  box-shadow:0 4px 0 #C64616,0 12px 22px -12px rgba(198,70,22,.8)}
+.mapfood:active{transform:translateY(3px);box-shadow:0 1px 0 #C64616}
+.mapfood span{font-size:16px;line-height:1}
+
+/* ================= ЗАДАНИЯ ДНЯ ================= */
+#daily .dtask{display:flex;align-items:center;gap:11px;padding:10px 11px;border-radius:16px;
+  background:#FBFDF3;border:1.5px solid #EDF3E2;margin-bottom:8px}
+#daily .dtask:last-child{margin-bottom:0}
+#daily .dtask.done{background:#F1FAD9;border-color:#DCEAAE}
+.dico{width:34px;height:34px;border-radius:12px;display:grid;place-items:center;background:#E3F79F;font-size:16px;flex:0 0 34px}
+.dtask.done .dico{background:#1F7A4F;color:#fff;font-weight:900;font-size:15px}
+.dbody{min-width:0;flex:1}
+.dt{font-weight:800;font-size:12.5px;color:#12402D;line-height:1.25}
+.dbar{height:6px;border-radius:99px;background:#E7F0D6;margin-top:6px;overflow:hidden}
+.dbar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#B7E33E,#3FC27E);transition:width .45s}
+.dmeta{text-align:right;font-family:var(--disp);font-weight:800;font-size:13px;color:#1F7A4F;flex:0 0 auto}
+.dmeta span{display:block;font-family:var(--font);font-size:9.5px;font-weight:700;color:#93AB9A}
+.streak{background:#FFF0D9;color:#B4621F;font-weight:800;font-size:11.5px;padding:4px 10px;border-radius:999px;
+  border:1.5px solid #F7DDB8;display:inline-flex;align-items:center;gap:4px}
+.bar.food.crit i{animation:hpulse 1.1s infinite}
+@keyframes hpulse{0%,100%{opacity:1}50%{opacity:.5}}
+
+
+/* ================= компактная карточка магазина на узком экране ================= */
+@media (max-width:560px){
+  .sheet{padding:10px 11px 9px!important;border-radius:20px!important;bottom:10px!important;left:10px!important;right:10px!important}
+  .sheet .sh-h{margin-bottom:6px!important;gap:8px!important}
+  .sheet .sh-h b{font-size:12.5px!important}
+  .sheet .sh-a{font-size:10px!important;margin-top:2px!important}
+  .sheet .x{width:24px!important;height:24px!important;flex:0 0 24px!important;font-size:12px!important}
+  .sheet .spawn{padding:6px 8px!important;gap:8px!important}
+  .sheet .spawn .t1{font-size:11.5px!important}
+  .sheet .spawn .t2{font-size:9.5px!important}
+  .sheet .sheetacts{margin-top:7px!important;gap:6px!important}
+  .sheet .sheetacts .btn{height:36px!important;font-size:11.5px!important;padding:0 10px!important;border-radius:12px!important}
+  .sheet .sh-demo{height:24px!important;font-size:10px!important;margin-top:5px!important;padding:0 8px!important}
+}
+
 </style>
 </head>
 <body>
@@ -2416,12 +2471,15 @@ body:has(#ar.on) #toasts{top:24px;bottom:auto}
             <span class="pill-mini">📍 <span id="storeCount">58</span> магазинов</span>
           </div>
           <div class="mapzoom">
-            <button onclick="zoomMap(.12)">+</button>
-            <button onclick="zoomMap(-.12)">−</button>
+            <button onclick="camBtn(1.55)" aria-label="Приблизить">+</button>
+            <button onclick="camBtn(1/1.55)" aria-label="Отдалить">−</button>
+            <button class="mz-here" onclick="flyToMe()" aria-label="Показать меня">🎯</button>
           </div>
+          <button class="mapfood" onclick="flyToFood()"><span>🍗</span> Где корм?</button>
           <div class="legend">
             <span style="opacity:.55">© OpenStreetMap</span>
             <span><s style="background:#7CF7B5"></s>питомец</span>
+            <span><s style="background:#F4602A"></s>корм тут</span>
             <span><s style="background:#D6FF5C"></s>близко</span>
             <span><s style="background:#8FD8FF"></s>ты</span>
           </div>
@@ -2453,6 +2511,14 @@ body:has(#ar.on) #toasts{top:24px;bottom:auto}
             <button class="sh-demo" id="shDemo" onclick="demoStep()">🎯 демо: перенестись к точке</button>
           </div>
         </div>
+      </div>
+
+      <div class="card pad" id="dailyCard">
+        <div class="card-h">
+          <h3>Задания дня</h3>
+          <div class="r"><span class="streak">🔥 <b id="dailyStreak">0</b> дней</span><span class="sub" id="dailyCount">0 / 3</span></div>
+        </div>
+        <div id="daily"></div>
       </div>
 
       <div class="card pad">
@@ -3153,6 +3219,8 @@ function initMap(){
   inner.style.cssText='position:absolute;inset:0;transition:transform .4s cubic-bezier(.2,.9,.2,1);transform-origin:50% 50%';
   const svg=wrap.querySelector('svg.city');
   inner.appendChild(svg); inner.appendChild(pins);
+  if(ring && ring.parentElement!==inner) inner.appendChild(ring);
+  initCam();
   wrap.insertBefore(inner, wrap.firstChild);
   window._mapin=inner;
   updateHere();
@@ -3170,20 +3238,128 @@ function updateHere(){
   }
   $('#liveCount').textContent = nearSpawns().filter(s=>s.d<=3000).length+' питомцев рядом';
 }
-function zoomMap(d){
-  zoomLevel=clamp(zoomLevel+d,1,2.4);
-  window._mapin.style.transform=`scale(${zoomLevel})`;
+/* ================= КАМЕРА КАРТЫ: пан, зум, пинч ================= */
+const CAM={k:1,tx:0,ty:0,min:1,max:4.6,anim:0};
+function camBox(){ return $('#mapwrap').getBoundingClientRect(); }
+function camApply(anim){
+  const inner=window._mapin; if(!inner) return;
+  inner.style.transition = anim ? 'transform .46s cubic-bezier(.22,.9,.2,1)' : 'none';
+  inner.style.transform = `translate(${CAM.tx}px,${CAM.ty}px) scale(${CAM.k})`;
+  document.documentElement.style.setProperty('--pinS', (1/CAM.k).toFixed(3));
+  const w=$('#mapwrap'); if(w) w.classList.toggle('zoomed', CAM.k>1.001);
+  if(CAM.k>1.05 && !S.camHint){ S.camHint=true; save(); setTimeout(()=>toast('Двигай карту пальцем, щипок или колесо — зум','🗺️'),260); }
+  clearTimeout(CAM.anim);
+  if(anim) CAM.anim=setTimeout(()=>{ if(inner) inner.style.transition='none'; },480);
 }
-function recenter(){
-  updateHere();
-  zoomMap(0.0001);
-  $('#mapwrap').scrollIntoView({behavior:'smooth',block:'center'});
-  toast('Ты на карте — синяя точка','📍');
+function camClamp(){
+  const r=camBox();
+  const mx=(CAM.k-1)*r.width/2, my=(CAM.k-1)*r.height/2;
+  CAM.tx=clamp(CAM.tx,-mx,mx); CAM.ty=clamp(CAM.ty,-my,my);
+}
+function camZoomAt(nk, cx, cy, anim){
+  const r=camBox();
+  nk=clamp(nk, CAM.min, CAM.max);
+  const u=(cx-r.width/2-CAM.tx)/CAM.k, v=(cy-r.height/2-CAM.ty)/CAM.k;
+  CAM.k=nk;
+  CAM.tx=cx-r.width/2-u*nk; CAM.ty=cy-r.height/2-v*nk;
+  camClamp(); camApply(anim);
+}
+function camBtn(f){ const r=camBox(); camZoomAt(CAM.k*f, r.width/2, r.height/2, true); }
+function camReset(anim){ CAM.k=CAM.min; CAM.tx=0; CAM.ty=0; camApply(anim); }
+function focusStore(i, k, anim){
+  const st=STORES[i]; if(!st) return;
+  const p=proj(st.lat, st.lon), r=camBox();
+  CAM.k=clamp(k||2.3, CAM.min, CAM.max);
+  const u=(p.x/100-0.5)*r.width, v=(p.y/100-0.5)*r.height;
+  /* оставляем точку над открытой карточкой */
+  const sh=$('#sheet');
+  const shH=(sh && sh.classList.contains('on')) ? (sh.offsetHeight+18) : 0;
+  const tgtY=clamp((r.height-shH)*0.5, 34, r.height*0.5);
+  const cy=tgtY-r.height/2;
+  CAM.tx=-u*CAM.k; CAM.ty=cy-v*CAM.k;
+  camClamp(); camApply(anim!==false);
+}
+function flyToMe(){
+  if(!GEO.pos){ toast('Включи геолокацию — покажу, где ты','📍'); enableGeo(); return; }
+  const p=proj(GEO.pos.lat, GEO.pos.lon), r=camBox();
+  CAM.k=clamp(2.2,CAM.min,CAM.max);
+  CAM.tx=-(p.x/100-0.5)*r.width*CAM.k;
+  CAM.ty=-(p.y/100-0.5)*r.height*CAM.k;
+  camClamp(); camApply(true);
+}
+function foodStoreNow(){
+  const base=GEO.pos||FALLBACK_POS;
+  const have=new Set(nearSpawns().map(s=>s.i));
+  const cand=STORES.map((st,i)=>({i,st,d:dist(base,st),has:have.has(i)}))
+    .filter(o=>o.has||o.st.feat)
+    .sort((a,b)=>a.d-b.d);
+  const feat=cand.find(o=>o.st.feat);
+  if(feat) return feat;                 /* точка с кормом — всегда главная */
+  return cand[0]||null;
+}
+function flyToFood(){
+  const c=foodStoreNow();
+  if(!c){ toast('Корма рядом нет — глянь «Питомцы вокруг»','🍗'); return; }
+  focusStore(c.i, 2.4, true);
+  openSheet(c.st, c.i, $(`.pin[data-i="${c.i}"]`));
+  toast(c.st.feat ? 'Тут корм есть всегда · '+c.st.n : 'Корм в '+fmtDist(c.d)+' · '+c.st.n, '🍗');
+}
+function recenter(){ flyToMe(); }
+function camUnproject(clientX, clientY){
+  const r=camBox();
+  const u=(clientX-r.left-r.width/2-CAM.tx)/CAM.k;
+  const v=(clientY-r.top-r.height/2-CAM.ty)/CAM.k;
+  return {px:clamp((u/r.width+0.5)*100,0,100), py:clamp((v/r.height+0.5)*100,0,100)};
+}
+function initCam(){
+  const wrap=$('#mapwrap'); if(!wrap||wrap.dataset.cam) return; wrap.dataset.cam='1';
+  const pts=new Map(); let drag=null, pinch=null, moved=0;
+  wrap.addEventListener('pointerdown', e=>{
+    if(e.target.closest('.sheet')||e.target.closest('.mapzoom')||e.target.closest('.mapfood')||e.target.closest('.maplive')||e.target.closest('.legend')) return;
+    if(CAM.k<=1.001) return;               /* без зума карта не мешает скроллу */
+    pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(pts.size===1){ drag={x:e.clientX,y:e.clientY,tx:CAM.tx,ty:CAM.ty}; moved=0; }
+    if(pts.size===2){ const a=[...pts.values()]; pinch={d:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y),k:CAM.k}; }
+    try{ wrap.setPointerCapture(e.pointerId); }catch(_){}
+  });
+  wrap.addEventListener('pointermove', e=>{
+    if(!pts.has(e.pointerId)) return;
+    pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(pts.size>=2 && pinch){
+      const a=[...pts.values()], r=camBox();
+      const d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);
+      camZoomAt(pinch.k*(d/pinch.d), (a[0].x+a[1].x)/2-r.left, (a[0].y+a[1].y)/2-r.top, false);
+      moved=99; wrap._moved=99; return;
+    }
+    if(!drag) return;
+    const dx=e.clientX-drag.x, dy=e.clientY-drag.y;
+    moved=Math.max(moved, Math.abs(dx)+Math.abs(dy));
+    if(moved<4) return;
+    CAM.tx=drag.tx+dx; CAM.ty=drag.ty+dy;
+    camClamp(); camApply(false); wrap.classList.add('dragging');
+  });
+  const end=e=>{
+    pts.delete(e.pointerId); if(pts.size<2) pinch=null;
+    if(pts.size===0){ drag=null; wrap.classList.remove('dragging'); wrap._moved=moved; }
+  };
+  wrap.addEventListener('pointerup', end);
+  wrap.addEventListener('pointercancel', end);
+  wrap.addEventListener('wheel', e=>{
+    e.preventDefault();
+    const r=camBox();
+    camZoomAt(CAM.k*(e.deltaY<0?1.16:1/1.16), e.clientX-r.left, e.clientY-r.top, false);
+  }, {passive:false});
+  wrap.addEventListener('dblclick', e=>{
+    if(e.target.closest('.pin')||e.target.closest('.sheet')) return;
+    const r=camBox();
+    camZoomAt(CAM.k>2.6?CAM.min:CAM.k*1.7, e.clientX-r.left, e.clientY-r.top, true);
+  });
 }
 function openSheet(st, i, el){
   selected=st; selIdx=i;
   $$('.pin').forEach(p=>p.classList.remove('on'));
   if(el) el.classList.add('on');
+  dailyStore(i);
   const sp = nearSpawns().find(s=>s.i===i);
   const d = dist(GEO.pos||FALLBACK_POS, st);
   const inRange = d <= S.rules.radius;
@@ -3210,6 +3386,7 @@ function openSheet(st, i, el){
   $('#shAR').textContent = sp ? '📷 Ловить в AR' : '📷 Открыть камеру';
   const dh=$('#shDemo'); if(dh) dh.style.display = inRange ? 'none' : 'block';
   $('#sheet').classList.add('on');
+  focusStore(i, Math.max(CAM.k, 2.1), true);
   addQuest('store');
   if(!S.quests.store) S.quests.store=true, save();
 }
@@ -3237,6 +3414,7 @@ function lootSelected(){
   S.mood=clamp(S.mood+3,0,100);
   addXp(15);
   S.quests.loot=true;
+  dailyBump('loot');
   save();
   const txt=Object.entries(got).map(([k,c])=>foodByKey(k).e+' ×'+c).join('  ');
   toast('Корм получен: '+txt,'🎒');
@@ -3703,6 +3881,7 @@ function feedAR(btn){
   S.inv[k]--; S.fed++;
   S.hunger=clamp(S.hunger+12,0,100);
   S.mood=clamp(S.mood+4,0,100);
+  dailyBump('feeds'); streakTick();
   addXp(18);
   save();
   AR.feeds++;
@@ -3841,6 +4020,70 @@ function addQuest(k){
   const m={store:'Точка открыта', loot:'Корм в рюкзаке', catch:'Питомец пойман', promo:'Промокод получен'};
   toast(m[k]||'','✅'); render();
 }
+
+/* ================= ЗАДАНИЯ ДНЯ И СЕРИЯ ================= */
+function todayKey(){ const d=new Date(); return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate(); }
+function dailyFresh(){
+  if(!S.daily || S.daily.d!==todayKey()){
+    S.daily={d:todayKey(), loot:0, stores:[], feeds:0, done:{}};
+    save();
+  }
+  return S.daily;
+}
+const DAILY=[
+  {k:'loot',   t:'Собери 2 порции корма',         ic:'🍗', goal:2, xp:40, coins:30},
+  {k:'stores', t:'Загляни в 2 разных Перекрёстка', ic:'🚶', goal:2, xp:60, coins:50},
+  {k:'feeds',  t:'Покорми Пакетика 2 раза',        ic:'🍎', goal:2, xp:50, coins:40}
+];
+function dailyVal(k){ const d=dailyFresh(); return k==='stores' ? d.stores.length : (d[k]||0); }
+function dailyBump(k){
+  const d=dailyFresh(); const prev=dailyVal(k);
+  if(k==='loot') d.loot=(d.loot||0)+1;
+  else if(k==='feeds') d.feeds=(d.feeds||0)+1;
+  save(); dailyCheck(k, prev);
+}
+function dailyStore(i){
+  const d=dailyFresh();
+  if(!d.stores.includes(i)){ const prev=d.stores.length; d.stores.push(i); save(); dailyCheck('stores', prev); }
+}
+function dailyCheck(k, prev){
+  const t=DAILY.find(x=>x.k===k); if(!t) return;
+  const d=dailyFresh();
+  if(dailyVal(k)>=t.goal && !d.done[k]){
+    d.done[k]=true;
+    S.xp+=t.xp; S.coins=(S.coins||0)+t.coins; save();
+    toast('Задание дня готово: '+t.t+' · +'+t.xp+' XP','🏅');
+    renderDaily(); renderPet();
+  } else renderDaily();
+}
+function streakTick(){
+  const t=todayKey(), d=dailyFresh();
+  if(S.streakDay===t) return;
+  const y=new Date(Date.now()-864e5);
+  const yk=y.getFullYear()+'-'+(y.getMonth()+1)+'-'+y.getDate();
+  S.streak = (S.streakDay===yk ? (S.streak||1)+1 : 1);
+  S.streakDay=t; save(); renderDaily();
+}
+function renderDaily(){
+  const box=$('#daily'); if(!box) return;
+  const d=dailyFresh();
+  const doneN=DAILY.filter(t=>d.done[t.k]).length;
+  const c=$('#dailyCount'); if(c) c.textContent=doneN+' / '+DAILY.length;
+  const st=$('#dailyStreak'); if(st) st.textContent=(S.streak||0);
+  box.innerHTML=DAILY.map(t=>{
+    const v=Math.min(dailyVal(t.k), t.goal), p=Math.round(v/t.goal*100);
+    const dn=!!d.done[t.k];
+    return `<div class="dtask${dn?' done':''}">
+      <div class="dico">${dn?'✓':t.ic}</div>
+      <div class="dbody">
+        <div class="dt">${t.t}</div>
+        <div class="dbar"><i style="width:${p}%"></i></div>
+      </div>
+      <div class="dmeta">${v}/${t.goal}<span>+${t.xp} XP</span></div>
+    </div>`;
+  }).join('');
+}
+
 function renderPet(){
   const st=stage(), s=STAGES[st];
   $('#petName').textContent=s.n;
@@ -3864,6 +4107,8 @@ function renderPet(){
   else if(hg<80){ b.className='bubble'; b.textContent='Есть что-нибудь вкусненькое?'; }
   else { b.className='bubble happy'; b.textContent='Я сыт и счастлив 💚'; }
   $('#mascot').querySelector('.mascot')?.classList.toggle('sad', hg<20);
+  b.onclick=()=>{ if(S.hunger<55) flyToFood(); };
+  b.title = S.hunger<55 ? 'Тапни — покажу ближайший корм' : '';
 }
 function renderBag(){
   const keys=bagKeys();
@@ -3886,7 +4131,7 @@ function feedFromBag(btn){
   S.inv[k]--; S.fed++;
   S.hunger=clamp(S.hunger+12,0,100);
   S.mood=clamp(S.mood+3,0,100);
-  addXp(18); save();
+  addXp(18); dailyBump('feeds'); streakTick(); save();
   tickHunger();
   toast(foodByKey(k).n+' — ням! +18 XP','😋');
   render();
@@ -3977,6 +4222,7 @@ function renderCoach(){
 }
 function coachAction(){
   const step=+($('.coachbar').dataset.step||1);
+  if(step===1){ flyToFood(); $('#mapwrap').scrollIntoView({behavior:'smooth',block:'center'}); return; }
   if(step===1){
     const near=nearSpawns(1)[0];
     if(near){
@@ -3993,7 +4239,7 @@ function coachAction(){
   } else goAR();
 }
 function renderAll(){
-  renderPet(); renderBag(); renderNear(); renderQuests(); renderWallet(); renderGoal(); renderCoach();
+  renderPet(); renderBag(); renderNear(); renderQuests(); renderWallet(); renderGoal(); renderCoach(); renderDaily();
   updateHere();
   $('#liveCount').textContent = nearSpawns().filter(s=>s.d<=3000).length+' питомцев рядом';
   const sc=$('#storeCount'); if(sc) sc.textContent = STORES.length;
@@ -4106,9 +4352,9 @@ document.addEventListener('keydown', e=>{
   if(k==='arrowleft'){ if(AR.manual) AR.heading=((AR.heading||0)-10+360)%360; else { AR.offset=clamp((AR.offset||0)-10,-180,180); } AR.ts=0; }
 });
 $('#mapwrap').addEventListener('click', e=>{
-  if(e.target.closest('.pin')||e.target.closest('.sheet')||e.target.closest('.mapzoom')) return;
-  const r=$('#mapwrap').getBoundingClientRect();
-  const px=(e.clientX-r.left)/r.width*100, py=(e.clientY-r.top)/r.height*100;
+  if(e.target.closest('.pin')||e.target.closest('.sheet')||e.target.closest('.mapzoom')||e.target.closest('.mapfood')||e.target.closest('.maplive')||e.target.closest('.legend')) return;
+  if(($('#mapwrap')._moved||0)>6) return;
+  const q=camUnproject(e.clientX, e.clientY), px=q.px, py=q.py;
   const lon=37.32+px/100*0.58, lat=55.94-py/100*0.40;
   setPos(lat, lon, {demo:true});
   toast('Ты здесь · '+lat.toFixed(4)+', '+lon.toFixed(4)+' (демо)','📍');
