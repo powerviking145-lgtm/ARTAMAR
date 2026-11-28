@@ -388,12 +388,12 @@ button.chip:hover{transform:translateY(-1px);border-color:var(--stroke2);backgro
 .arhud{position:absolute;inset:0;z-index:6;padding:14px;display:flex;flex-direction:column;pointer-events:none}
 .arhud > *{pointer-events:auto}
 .ar-top{display:flex;align-items:flex-start;gap:10px}
-.ar-compass{position:relative;height:34px;flex:1;max-width:420px;border-radius:99px;overflow:hidden;
+.ar-compass{position:relative;height:42px;flex:1;max-width:420px;border-radius:99px;overflow:hidden;
   background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(12px)}
-.ar-compass-track{position:absolute;top:0;left:0;height:100%;width:2880px;will-change:transform}
-.ac{position:absolute;top:50%;transform:translate(-50%,-50%);font-size:9px;font-weight:800;color:rgba(255,255,255,.45);
+.ar-compass-track{position:absolute;top:0;left:0;height:100%;width:6480px;will-change:transform}
+.ac{position:absolute;top:50%;transform:translate(-50%,-50%);font-size:11px;font-weight:800;color:rgba(255,255,255,.8);
   letter-spacing:.04em}
-.ac.card{color:var(--lime);font-size:10.5px}
+.ac.card{color:var(--lime);font-size:13px}
 .ac-t{position:absolute;top:0;bottom:0;width:1px;background:rgba(255,255,255,.14)}
 .ar-compass:after{content:'';position:absolute;left:50%;top:-1px;bottom:-1px;width:2px;background:var(--lime);
   transform:translateX(-50%);box-shadow:0 0 14px rgba(214,255,92,.9)}
@@ -2609,6 +2609,7 @@ body:has(#ar.on) #toasts{top:24px;bottom:auto}
       <div class="ar-meta">
         <span class="qpill off" id="gpsPill"><i></i>GPS</span>
         <span class="qpill off" id="cmpPill"><i></i>компас</span>
+        <button class="qnudge" id="cmpCal" style="display:none" onclick="calibrateCompass()" title="Наведи телефон на маркер и нажми — курс выровняется">🎯</button>
         <button class="qnudge" onclick="resetOffset()" title="Если маркер смещён — потяни экран в сторону или сбрось">⌖</button>
       </div>
       <div class="ar-hint" id="arHint">Повернись в сторону маркера <b>→</b></div>
@@ -3449,6 +3450,7 @@ function goAR(){
   if(!AR.target || !AR.list.find(s=>AR.target && s.i===AR.target.i)) AR.target = AR.list[0]||null;
   AR.feeds=0; AR.attempts=0; AR.phase='idle';
   AR.offset = (S.rules && S.rules.offset) || 0;
+  CMP.rate=0;
   $('#ar').classList.add('on');
   AR.open=true;
   buildCompass();
@@ -3464,6 +3466,13 @@ function goAR(){
   AR.ts=0; AR.loop = requestAnimationFrame(arFrame);
 
   // компас молчит 3.5 с — значит его нет, ведём пальцем
+  clearTimeout(AR.cwd);
+  AR.cwd = setTimeout(()=>{
+    if(AR.open && AR.hasCompass && !CMP.absolute && !AR.manual){
+      toast('Крутни телефон восьмёркой — магнитный датчик откалибруется','🧭');
+    }
+  }, 4000);
+
   clearTimeout(AR.wd);
   AR.wd = setTimeout(()=>{
     if(AR.open && !AR.hasCompass){
@@ -3515,6 +3524,19 @@ function startARDemo(){
   toast('Режим компаса: камера выключена, AR-слой работает','🧭');
   beginApproach();
 }
+/* курс без привязки к северу: пользователь наводит телефон на маркер и жмёт 🎯 —
+   поворот датчика становится верным, а карта перестаёт «врать» на произвольный угол */
+function calibrateCompass(){
+  const t=AR.target;
+  if(!t){ toast('Сначала выбери питомца','🎯'); return; }
+  if(CMP.heading==null){ toast('Датчик ориентации молчит — веди пальцем по экрану','🎯'); return; }
+  const brg=bearing(GEO.pos||FALLBACK_POS, t.st);
+  const off=((brg - CMP.heading + 540)%360)-180;
+  if(S.rules) S.rules.offset=Math.round(off*10)/10;
+  AR.offset=off; AR.disp=brg; AR.ts=0;
+  save(); updatePerms();
+  toast('Курс выровнен по маркеру: '+(off>=0?'+':'')+off.toFixed(0)+'°','🎯');
+}
 function resetOffset(){
   AR.offset=0; if(S.rules) S.rules.offset=0; save();
   AR.disp=0; AR.ts=0;
@@ -3529,6 +3551,14 @@ function bindOrientation(){
   if(!('DeviceOrientationEvent' in window)) return;
   if(CMP.bound) return; CMP.bound=true;
   const handler = e=>{
+    // Chrome шлёт и deviceorientationabsolute, и deviceorientation (относительный alpha).
+    // Пока абсолютный поток жив, относительный игнорируем, иначе курс скачет туда-сюда.
+    if(e.type==='deviceorientationabsolute') CMP.absAt=performance.now();
+    else if(performance.now()-(CMP.absAt||0)<1500 && e.webkitCompassHeading==null){
+      if(e.beta!=null) CMP.beta=e.beta;
+      if(e.gamma!=null) CMP.gamma=e.gamma;
+      return;
+    }
     let h=null, reliable=false;
     if(typeof e.webkitCompassHeading==='number' && isFinite(e.webkitCompassHeading) && e.webkitCompassHeading>=0){
       h=e.webkitCompassHeading; reliable=true; CMP.src='iOS'; CMP.absolute=true;
@@ -3538,9 +3568,12 @@ function bindOrientation(){
       }
     } else if(e.alpha!=null){
       h=(360 - e.alpha + screenAngle())%360;
-      CMP.absolute = e.absolute===true;
+      // Chrome/Android НЕ выставляет e.absolute: единственный признак севера — само событие
+      // deviceorientationabsolute (там alpha отсчитан от магнитного севера). Раньше флаг
+      // всегда был false, и живой компас вечно висел как «слабый».
+      CMP.absolute = (e.type==='deviceorientationabsolute') || e.absolute===true;
       CMP.src = CMP.absolute ? 'abs' : 'rel';
-      reliable = CMP.absolute;
+      reliable = CMP.absolute || CMP.stable;
     }
     if(e.beta!=null) CMP.beta=e.beta;
     if(e.gamma!=null) CMP.gamma=e.gamma;
@@ -3548,12 +3581,14 @@ function bindOrientation(){
 
     h=(h+360)%360;
     CMP.seen++; CMP.reliable=reliable;
+    // «спокойствие» датчика: пока телефон стоит, считаем разброс курса
+    CMP.stable = CMP.seen>14 && CMP.rate < 1.1;
+    if(CMP.absolute) CMP.acc = clamp(CMP.rate*2.6+1, 1, 45);
     if(CMP.heading==null) CMP.heading=h;
     else{
       // быстро повернулся — тянемся за датчиком, стоим — гасим дрожь
       const dv=Math.abs(angDelta(h, CMP.heading));
-      const k=clamp(0.16 + dv/22, 0.16, 0.92);
-      CMP.heading=angLerp(CMP.heading, h, k);
+      if(dv>0.8){ const k=clamp(0.07 + dv/28, 0.07, 0.5); CMP.heading=angLerp(CMP.heading, h, k); }
       CMP.rate=CMP.rate*0.75 + dv*0.25;
     }
     CMP.raw=h;
@@ -3568,14 +3603,15 @@ function devicePitch(){
   const raw=(so===90||so===270) ? (CMP.gamma==null?90:CMP.gamma) : CMP.beta;
   return clamp(raw-90, -70, 70);
 }
+const PPD=6;   // пикселей на градус ленты компаса
 function buildCompass(){
   const tr=$('#compTrack'); if(!tr || tr.dataset.built) return;
   let html='';
-  for(let d=0; d<360; d+=3){
-    const x=d*8;
-    if(d%45===0) html+=`<span class="ac card" style="left:${x}px">${COMPASS[(d/45)%8]}</span>`;
-    else if(d%15===0) html+=`<span class="ac" style="left:${x}px">${d}</span>`;
-    html+=`<i class="ac-t" style="left:${x}px;opacity:${d%15===0?1:.45}"></i>`;
+  for(let d=-360; d<720; d+=3){
+    const x=(d+360)*PPD, v=((d%360)+360)%360;
+    if(v%45===0) html+=`<span class="ac card" style="left:${x}px">${COMPASS[(v/45)%8]}</span>`;
+    else if(v%15===0) html+=`<span class="ac" style="left:${x}px">${v}</span>`;
+    html+=`<i class="ac-t" style="left:${x}px;opacity:${v%15===0?1:.45}"></i>`;
   }
   tr.innerHTML=html; tr.dataset.built='1';
 }
@@ -3673,18 +3709,23 @@ function paintHud(){
     gp.innerHTML='<i></i>GPS '+GEO_LABEL[q]+acc;
   }
   if(cp){
-    const ok = AR.hasCompass && CMP.reliable && !AR.manual;
-    cp.className='qpill '+(AR.manual?'weak':ok?'good':AR.hasCompass?'ok':'off');
-    const lbl = AR.manual ? 'ручной курс'
-      : !AR.hasCompass ? 'нет компаса'
-      : (CMP.reliable ? 'компас' : 'компас (слабый)');
+    const abs = !!(AR.hasCompass && CMP.absolute && !AR.manual);
+    cp.className='qpill '+(AR.manual?'weak':abs?'good':AR.hasCompass?'weak':'off');
+    let lbl;
+    if(AR.manual) lbl='ручной курс';
+    else if(!AR.hasCompass) lbl='нет компаса';
+    else if(abs) lbl='компас' + (CMP.acc!=null ? ' ±'+Math.round(CMP.acc)+'°' : '');
+    else lbl='компас без севера';
     cp.innerHTML='<i></i>'+lbl;
+    const cl=$('#cmpCal');
+    if(cl) cl.style.display = (!AR.manual && AR.hasCompass && !CMP.absolute) ? 'grid' : 'none';
   }
 }
 
 function paintCompass(){
   const tr=$('#compTrack'); if(!tr) return;
-  tr.style.transform=`translateX(${-AR.disp*8}px)`;
+  tr.style.left='50%';
+  tr.style.transform=`translateX(${-(AR.disp+360)*PPD}px)`;
   const tg=$('#compTgt');
   if(tg && AR.target){
     const p=projectSpawn(AR.target);
@@ -3729,11 +3770,18 @@ function ensureMark(s){
 
 function paintMarks(){
   const box=$('#armarks'); if(!box) return;
-  const list=(AR.list||[]).slice(0,5);
+  let list=(AR.list||[]).slice(0,5);
+  if(AR.target && !list.some(s=>s.i===AR.target.i)) list=[...list.slice(0,4), AR.target];
   const seen=new Set(list.map(s=>String(s.i)));
   [...box.children].forEach(ch=>{ if(!seen.has(ch.dataset.i)) ch.remove(); });
 
   const proj=list.map(s=>({s, p:projectSpawn(s)}));
+  AR.vis = AR.vis || {};
+  proj.forEach(o=>{
+    const was = AR.vis[o.s.i], half=o.p.half;
+    const inside = was ? Math.abs(o.p.rel) <= half+6 : Math.abs(o.p.rel) <= half-4;
+    AR.vis[o.s.i]=inside; o.p.vis=inside;
+  });
 
   // краевые — колонками, чтобы не слипались в точку
   const slots={L:[],R:[]};
@@ -3760,8 +3808,10 @@ function paintMarks(){
     const y = off ? (yOff[s.i]!=null?yOff[s.i]:50) : clamp(p.yPct, 15, 68);
     const scale = clamp(Math.pow(90/Math.max(p.d,20), 0.42), 0.34, 1.75);
 
-    el.style.left=x+'%';
-    el.style.top=y+'%';
+    if(el._x==null){ el._x=x; el._y=y; }
+    el._x += (x-el._x)*0.3; el._y += (y-el._y)*0.3;
+    el.style.left=el._x.toFixed(2)+'%';
+    el.style.top=el._y.toFixed(2)+'%';
     el.style.opacity = off ? '.5' : '1';
     el.classList.toggle('edge', off);
     el.classList.toggle('near', p.d <= S.rules.radius);
